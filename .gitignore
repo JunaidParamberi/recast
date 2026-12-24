@@ -7,3 +7,7 @@
 # macOS
 .DS_Store
 ._*
+
+# Windows build output
+/windows/bin/
+/windows/obj/

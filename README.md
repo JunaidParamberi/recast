@@ -10,7 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/JunaidParamberi/recast/releases/latest/download/Recast.zip"><b>⬇︎ Download Recast for Mac</b></a>
+  <a href="https://github.com/JunaidParamberi/recast/releases/latest/download/Recast.zip"><b>⬇︎ Download for Mac</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/JunaidParamberi/recast/releases/latest/download/Recast-Windows.zip"><b>⬇︎ Download for Windows</b></a>
   &nbsp;·&nbsp;
   <a href="docs/USER_GUIDE.md">User guide</a>
   &nbsp;·&nbsp;
@@ -19,6 +21,7 @@
 
 <p align="center">
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-black">
+  <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4">
   <img alt="Apple Silicon and Intel" src="https://img.shields.io/badge/Apple%20Silicon%20%2B%20Intel-universal-6a3de8">
   <img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue">
 </p>
@@ -42,16 +45,22 @@ Most converters either need Terminal (FFmpeg) or can't make **HAP**, the codec m
 - **Your folders:** save next to the original or into any folder, with one folder per file if you like
 - **Progress you can see:** progress ring, Dock badge, Cancel button, sound and Dock bounce when done
 - **Safe:** your original files are never changed or overwritten
-- **Universal:** runs natively on Apple Silicon and Intel Macs (macOS 13 Ventura or newer)
+- **Mac and Windows:** a native Mac app (Apple Silicon + Intel, macOS 13+) and a native Windows app (Windows 10/11, 64-bit) with the same presets and settings
 
 ## Download & install
 
+### Mac
 1. **[Download Recast.zip](https://github.com/JunaidParamberi/recast/releases/latest/download/Recast.zip)** from the latest release.
 2. Double-click the zip, then drag **Recast** into your **Applications** folder.
 3. Open Recast. The first time, macOS will say it can't verify the developer, because Recast isn't notarized by Apple.
    Click **Done**, then go to **System Settings → Privacy & Security** and click **Open Anyway**. You only need to do this once.
 
-That's it. There's no Homebrew, no Terminal and no FFmpeg to install.
+### Windows
+1. **[Download Recast-Windows.zip](https://github.com/JunaidParamberi/recast/releases/latest/download/Recast-Windows.zip)** from the latest release.
+2. Right-click the zip → **Extract All…**, and move the **Recast** folder wherever you like. Keep the folder together, because `Recast.exe` needs the `ffmpeg` folder next to it.
+3. Double-click **Recast.exe**. If Windows shows *"Windows protected your PC"*, click **More info → Run anyway**. You only need to do this once, because the app isn't code-signed.
+
+There's nothing else to install on either system: no Homebrew, no .NET, no Terminal and no FFmpeg.
 
 ## How to use
 
@@ -94,34 +103,48 @@ Accepted inputs include MOV, MP4, M4V, MXF, AVI, MKV, WebM, MPEG, WAV, AIFF, MP3
 
 ## Build from source
 
-Requirements: macOS 13+ and the Xcode Command Line Tools (`xcode-select --install`).
-
 ```bash
 git clone https://github.com/JunaidParamberi/recast.git
 cd recast
+```
+
+**Mac app.** Requires macOS 13+ and the Xcode Command Line Tools (`xcode-select --install`).
+
+```bash
 ./scripts/build.sh
 ```
 
 This downloads the HAP-enabled FFmpeg builds into `vendor/`, compiles a universal binary, and creates `build/Recast.app` and `build/Recast.zip`.
 
+**Windows app.** Requires the [.NET 8 SDK](https://dotnet.microsoft.com/download). It builds on Windows (Git Bash), macOS or Linux.
+
+```bash
+./scripts/build-windows.sh
+```
+
+This downloads the Windows FFmpeg build into `vendor/`, compiles one self-contained `Recast.exe`, and creates `build/Recast-Windows.zip`.
+
 ### Project layout
 
 ```
-Sources/main.swift        The whole app: converter engine, SwiftUI interface, AppKit app shell
-Resources/Info.plist      App bundle metadata
-Resources/AppIcon.icns    App icon
-scripts/build.sh          Builds Recast.app + Recast.zip (universal)
-scripts/fetch-ffmpeg.sh   Downloads the static FFmpeg builds (with HAP) into vendor/
-docs/                     User guide and images
+Sources/main.swift          Mac app: converter engine, SwiftUI interface, AppKit app shell
+Resources/                  Mac app bundle metadata and icon
+windows/Core.cs             Windows engine: presets, naming, FFmpeg runner, settings
+windows/MainWindow.xaml(.cs) Windows interface (WPF)
+windows/Assets/             Windows icon and launch splash
+scripts/build.sh            Builds the Mac app (Recast.app + Recast.zip, universal)
+scripts/fetch-ffmpeg.sh     Downloads the Mac FFmpeg builds (with HAP) into vendor/
+scripts/build-windows.sh    Builds the Windows app (Recast-Windows.zip)
+docs/                       User guide and images
 ```
 
 ### How it works
 
-Recast is a small native app (Swift, SwiftUI and AppKit, no dependencies). For each file, it runs the bundled `ffmpeg` with:
+Recast is a small native app on each platform: Swift with SwiftUI and AppKit on Mac, and C# with WPF on Windows, with no other dependencies. Both versions use the same presets and FFmpeg arguments. For each file, Recast runs the bundled `ffmpeg` with:
 
 - **HAP:** `-c:v hap -format hap|hap_q|hap_alpha -compressor snappy`, padding to a multiple of 4, with audio as `pcm_s16le`
 - **WAV for d3:** `-c:a pcm_s16le -ac 2 -ar 48000 -fflags +bitexact`, which gives a 16-bit file with a plain PCM header
-- **Other presets:** standard encoders (`libx264`, `libx265`, `prores_ks`, `mjpeg`, `libvpx-vp9`, `libmp3lame`, `aac`, `flac`). Each preset is defined in one place, `Preset.all` in `Sources/main.swift`, so adding a format is a few lines.
+- **Other presets:** standard encoders (`libx264`, `libx265`, `prores_ks`, `mjpeg`, `libvpx-vp9`, `libmp3lame`, `aac`, `flac`). Each preset is defined in one place per platform (`Preset.all` in `Sources/main.swift` and `Preset.Build()` in `windows/Core.cs`), so adding a format is a few lines.
 
 Progress is read from FFmpeg's `-progress` output.
 
@@ -132,6 +155,6 @@ Issues and pull requests are welcome. Please keep the app simple: one window, se
 ## Credits & license
 
 - **Recast** © 2026 [Junaid Paramberi](https://github.com/JunaidParamberi), released under the **[GNU GPL v3](LICENSE)**.
-- **FFmpeg** is made by the [FFmpeg developers](https://ffmpeg.org) and licensed under the GPL. Recast bundles the static macOS builds by [Martin Riedl](https://ffmpeg.martin-riedl.de), which include the Snappy library for HAP encoding. The FFmpeg source code is available from [ffmpeg.org](https://ffmpeg.org/download.html).
+- **FFmpeg** is made by the [FFmpeg developers](https://ffmpeg.org) and licensed under the GPL. Recast bundles the static macOS builds by [Martin Riedl](https://ffmpeg.martin-riedl.de) and the Windows builds by [BtbN](https://github.com/BtbN/FFmpeg-Builds), both of which include the Snappy library for HAP encoding. The FFmpeg source code is available from [ffmpeg.org](https://ffmpeg.org/download.html).
 - **HAP** is a video codec by [Vidvox](https://hap.video).
 - "disguise" and "d3" are trademarks of disguise Technologies Ltd. Recast is an independent project and isn't affiliated with or endorsed by disguise.

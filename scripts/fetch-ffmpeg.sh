@@ -21,7 +21,7 @@ fetch() {
   mv "$tmp/ffmpeg" "vendor/$out"
   chmod 755 "vendor/$out"
   rm -rf "$tmp"
-  if ! strings "vendor/$out" | grep -q "Vidvox Hap"; then
+  if ! grep -a -q "Vidvox Hap" "vendor/$out"; then
     echo "✗ vendor/$out does not include the HAP encoder" >&2
     exit 1
   fi

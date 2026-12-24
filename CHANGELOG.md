@@ -11,4 +11,6 @@ First public release.
 - Save next to the original or to any folder, with an optional folder per file
 - In-window progress ring, Dock badge, cancel, and a result summary
 - Launch screen and first-run welcome
-- Universal app (Apple Silicon + Intel) with FFmpeg built in, so there's nothing to install
+- Mac: universal app (Apple Silicon + Intel), macOS 13+
+- Windows: native WPF app for Windows 10/11 (x64), single Recast.exe with a launch splash and taskbar progress
+- FFmpeg built in on both, so there's nothing to install
