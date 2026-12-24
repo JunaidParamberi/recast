@@ -45,6 +45,7 @@ Most converters either need Terminal (FFmpeg) or can't make **HAP**, the codec m
 - **Your folders:** save next to the original or into any folder, with one folder per file if you like
 - **Progress you can see:** progress ring, Dock badge, Cancel button, sound and Dock bounce when done
 - **Safe:** your original files are never changed or overwritten
+- **Updates itself:** when a new version is released, Recast shows *"Recast X.Y.Z is available"* with **Update Now**, **Later** or **Skip This Version**. You can also check yourself (Mac: **Recast → Check for Updates…**; Windows: **Check for updates** at the bottom of the window).
 - **Mac and Windows:** a native Mac app (Apple Silicon + Intel, macOS 13+) and a native Windows app (Windows 10/11, 64-bit) with the same presets and settings
 
 ## Download & install
@@ -135,6 +136,8 @@ Every push to `main` runs [`.github/workflows/release.yml`](.github/workflows/re
 | `feat!:` / `fix!:` or a `BREAKING CHANGE` note | major, e.g. 1.1.0 → 2.0.0 |
 | `docs:`, `chore:`, `ci:`, `refactor:`, `style:`, `test:` | no release |
 
+Every push and pull request is also compiled for Mac and Windows by [`.github/workflows/build.yml`](.github/workflows/build.yml), so mistakes show up before a release.
+
 If there's something to release, GitHub builds the Mac app (on macOS) and the Windows app, then publishes **vX.Y.Z** with `Recast.zip`, `Recast-Windows.zip` and release notes made from the commit messages. The first release is **v1.0.0**.
 
 Work on a `feat/…` or `fix/…` branch, then merge it into `main` with a commit or pull-request title such as `feat: add GIF preset` or `fix: keep audio in sync`. With squash merging, the PR title is used. You can also start a release by hand from **Actions → Release → Run workflow**.
@@ -162,6 +165,8 @@ Recast is a small native app on each platform: Swift with SwiftUI and AppKit on 
 - **Other presets:** standard encoders (`libx264`, `libx265`, `prores_ks`, `mjpeg`, `libvpx-vp9`, `libmp3lame`, `aac`, `flac`). Each preset is defined in one place per platform (`Preset.all` in `Sources/main.swift` and `Preset.Build()` in `windows/Core.cs`), so adding a format is a few lines.
 
 Progress is read from FFmpeg's `-progress` output.
+
+**Updates:** at launch, Recast asks the GitHub API for the latest release (`/repos/JunaidParamberi/recast/releases/latest`). If its version is newer and has the right download (`Recast.zip` or `Recast-Windows.zip`), Recast offers to update. Recast then downloads and unpacks it, quits, swaps in the new version and starts it again. If the app's folder can't be written to, the new version is left in Downloads (Mac) or opened in Explorer (Windows) for you to move yourself.
 
 ## Contributing
 

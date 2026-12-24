@@ -1,7 +1,7 @@
 <Window x:Class="Recast.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Recast" Width="660" Height="860" MinWidth="600" MinHeight="800"
+        Title="Recast" Width="680" Height="880" MinWidth="620" MinHeight="800"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}"
         FontFamily="Segoe UI" FontSize="13"
@@ -17,6 +17,7 @@
     <!-- ============ Main ============ -->
     <Grid x:Name="MainPanel" Margin="28,22,28,18" Opacity="0">
       <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="*" MinHeight="230"/>
@@ -47,8 +48,36 @@
         </Button>
       </Grid>
 
+      <!-- Update banner -->
+      <Border Grid.Row="1" x:Name="UpdateBanner" Visibility="Collapsed" Background="#177A4DF2" BorderBrush="#477A4DF2"
+              BorderThickness="1" CornerRadius="14" Padding="12" Margin="0,0,0,14">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <Grid Width="34" Height="34" VerticalAlignment="Center">
+            <Ellipse Fill="{StaticResource AccentGradient}"/>
+            <TextBlock Style="{StaticResource IconText}" Text="&#xE896;" Foreground="White" FontSize="14" HorizontalAlignment="Center"/>
+          </Grid>
+          <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+            <TextBlock x:Name="UpdateTitle" FontWeight="SemiBold"/>
+            <TextBlock x:Name="UpdateSub" FontSize="11.5" Foreground="{StaticResource SubBrush}" TextTrimming="CharacterEllipsis"/>
+            <ProgressBar x:Name="UpdateProgress" Height="4" Margin="0,6,0,0" Maximum="1" Visibility="Collapsed"
+                         Foreground="{StaticResource AccentBrush}" Background="#E8E4F3" BorderThickness="0"/>
+          </StackPanel>
+          <StackPanel x:Name="UpdateButtons" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button Content="Skip this version" Style="{StaticResource LinkButton}" VerticalAlignment="Center"
+                    Margin="0,0,12,0" Click="UpdateSkip_Click"/>
+            <Button Content="Later" Style="{StaticResource SecondaryButton}" Padding="12,6" Margin="0,0,8,0" Click="UpdateLater_Click"/>
+            <Button Content="Update now" Style="{StaticResource PrimaryButton}" Padding="14,7" Click="UpdateNow_Click"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+
       <!-- Convert to -->
-      <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,14">
+      <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,14">
         <TextBlock Text="Convert to" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
         <ComboBox x:Name="PresetBox" Width="260" SelectionChanged="Preset_Changed"/>
         <TextBlock x:Name="PresetDetail" Foreground="{StaticResource SubBrush}" FontSize="12"
@@ -56,7 +85,7 @@
       </StackPanel>
 
       <!-- Drop area -->
-      <Grid Grid.Row="2" x:Name="DropZone" Cursor="Hand" Background="Transparent" MouseLeftButtonUp="DropZone_Click">
+      <Grid Grid.Row="3" x:Name="DropZone" Cursor="Hand" Background="Transparent" MouseLeftButtonUp="DropZone_Click">
         <Rectangle x:Name="DropBg" RadiusX="20" RadiusY="20" Fill="#0D7A4DF2"/>
         <Rectangle x:Name="DropBorder" RadiusX="20" RadiusY="20" Stroke="#C9C2E0" StrokeThickness="2"
                    StrokeDashArray="4 3"/>
@@ -113,7 +142,7 @@
       </Grid>
 
       <!-- Settings card -->
-      <Border Grid.Row="3" x:Name="SettingsCard" Background="{StaticResource CardBrush}" CornerRadius="16"
+      <Border Grid.Row="4" x:Name="SettingsCard" Background="{StaticResource CardBrush}" CornerRadius="16"
               BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="18,16" Margin="0,16,0,0">
         <StackPanel>
           <!-- Name -->
@@ -182,14 +211,17 @@
       </Border>
 
       <!-- Footer -->
-      <Grid Grid.Row="4" Margin="2,12,2,0">
+      <Grid Grid.Row="5" Margin="2,12,2,0">
         <StackPanel Orientation="Horizontal">
           <TextBlock Style="{StaticResource IconText}" Text="&#xE72E;" Foreground="{StaticResource SubBrush}"
                      FontSize="11" Margin="0,0,6,0"/>
           <TextBlock Text="Your original files are never changed." Foreground="{StaticResource SubBrush}" FontSize="11.5"/>
         </StackPanel>
-        <Button x:Name="LastButton" Content="Open last output ↗" Style="{StaticResource LinkButton}"
-                HorizontalAlignment="Right" Click="Show_Click" Visibility="Collapsed"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button x:Name="LastButton" Content="Open last output ↗" Style="{StaticResource LinkButton}"
+                  Click="Show_Click" Visibility="Collapsed" Margin="0,0,14,0"/>
+          <Button Content="Check for updates" Style="{StaticResource LinkButton}" Click="CheckUpdates_Click"/>
+        </StackPanel>
       </Grid>
     </Grid>
 

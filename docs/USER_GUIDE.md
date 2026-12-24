@@ -41,14 +41,26 @@ You only see the security warning once. Recast includes its own video engine, so
 
 You can cancel at any time. Unfinished files are removed, and your originals are never touched.
 
-## 4. Tips
+## 4. Updates
+
+When a new version is out, a banner appears at the top of the window:
+
+- **Update Now** downloads it. Recast closes, updates itself and opens again. Your settings are kept.
+- **Later** hides the banner until the next launch.
+- **Skip This Version** won't mention that version again. You'll still be told about the next one.
+
+To check yourself: on Mac, use **Recast → Check for Updates…**; on Windows, click **Check for updates** at the bottom of the window.
+
+If Recast can't replace itself, for example because it's in a protected folder, it saves the new version for you. On Mac it goes in **Downloads** (drag it into Applications); on Windows, the new folder opens in Explorer (copy it over the old one).
+
+## 5. Tips
 
 - **"Bad file" WAV in your media server?** Use **WAV for d3 (16-bit)** on that WAV. Recast rewrites it as a plain 16-bit PCM file with the same sound.
 - **Match your sample rate.** Set Recast to the same rate as your audio output, usually 48 kHz.
 - **Already-compressed MP4s** don't get sharper when converted. HAP is about smooth playback, not quality gain.
 - **Large LED canvases** make big HAP files. That's expected, because HAP trades file size for playback speed.
 
-## 5. Troubleshooting
+## 6. Troubleshooting
 
 | Problem | Fix |
 | --- | --- |

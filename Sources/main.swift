@@ -411,6 +411,65 @@ func loadDroppedURLs(_ providers: [NSItemProvider], completion: @escaping @MainA
     }
 }
 
+// MARK: - Updates (GitHub Releases)
+
+struct UpdateInfo {
+    let version: String
+    let notes: String
+    let assetURL: URL
+    let pageURL: URL
+
+    var firstNote: String {
+        for line in notes.split(separator: "\n") {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            if t.hasPrefix("- ") { return String(t.dropFirst(2)) }
+        }
+        return ""
+    }
+}
+
+enum Updater {
+    static let repo = "JunaidParamberi/recast"
+
+    static var currentVersion: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.0.0"
+    }
+
+    static func isNewer(_ a: String, than b: String) -> Bool {
+        func parts(_ s: String) -> [Int] {
+            s.trimmingCharacters(in: CharacterSet(charactersIn: "vV")).split(separator: ".").map { Int($0.prefix { $0.isNumber }) ?? 0 }
+        }
+        let x = parts(a), y = parts(b)
+        for i in 0..<max(x.count, y.count) {
+            let p = i < x.count ? x[i] : 0
+            let q = i < y.count ? y[i] : 0
+            if p != q { return p > q }
+        }
+        return false
+    }
+
+    static func fetchLatest() async -> UpdateInfo? {
+        guard let url = URL(string: "https://api.github.com/repos/\(repo)/releases/latest") else { return nil }
+        var req = URLRequest(url: url)
+        req.setValue("Recast-Updater", forHTTPHeaderField: "User-Agent")
+        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        req.timeoutInterval = 15
+        guard let result = try? await URLSession.shared.data(for: req) else { return nil }
+        let (data, response) = result
+        guard (response as? HTTPURLResponse)?.statusCode == 200,
+              let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let tag = json["tag_name"] as? String else { return nil }
+        let assets = json["assets"] as? [[String: Any]] ?? []
+        guard let asset = assets.first(where: { ($0["name"] as? String) == "Recast.zip" }),
+              let link = asset["browser_download_url"] as? String,
+              let download = URL(string: link) else { return nil }
+        let page = (json["html_url"] as? String).flatMap { URL(string: $0) }
+            ?? URL(string: "https://github.com/\(repo)/releases")!
+        let version = String(tag.drop(while: { $0 == "v" || $0 == "V" }))
+        return UpdateInfo(version: version, notes: json["body"] as? String ?? "", assetURL: download, pageURL: page)
+    }
+}
+
 // MARK: - Model
 
 enum Phase: Equatable { case idle, working, done }
@@ -437,6 +496,9 @@ final class AppModel: ObservableObject {
     @Published var lastFolder: URL?
     @Published var ffmpegPath: String?
     @Published var ffmpegHasHap = false
+    @Published var update: UpdateInfo?
+    @Published var updating = false
+    @Published var updateMessage = ""
 
     let converter = Converter()
     var onUpdate: (() -> Void)?
@@ -594,6 +656,89 @@ final class AppModel: ObservableObject {
         NSSound(named: r.problems.isEmpty && !r.made.isEmpty ? "Glass" : "Basso")?.play()
     }
 
+    // MARK: Updates
+
+    func checkForUpdates(manual: Bool) {
+        Task { @MainActor in
+            let info = await Updater.fetchLatest()
+            guard let info = info, Updater.isNewer(info.version, than: Updater.currentVersion) else {
+                if manual { alert("You're up to date", "Recast \(Updater.currentVersion) is the latest version.") }
+                return
+            }
+            if !manual && UserDefaults.standard.string(forKey: "skipVersion") == info.version { return }
+            update = info
+        }
+    }
+
+    func skipUpdate() {
+        if let v = update?.version { UserDefaults.standard.set(v, forKey: "skipVersion") }
+        update = nil
+    }
+
+    func laterUpdate() { update = nil }
+
+    func installUpdate() {
+        guard let info = update, !updating, phase != .working else { return }
+        updating = true
+        updateMessage = "Downloading Recast \(info.version)…"
+        Task { @MainActor in
+            do {
+                let result = try await URLSession.shared.download(from: info.assetURL)
+                updateMessage = "Installing…"
+                let fm = FileManager.default
+                let work = fm.temporaryDirectory.appendingPathComponent("RecastUpdate-\(UUID().uuidString)", isDirectory: true)
+                try fm.createDirectory(at: work, withIntermediateDirectories: true)
+                let zip = work.appendingPathComponent("Recast.zip")
+                try fm.moveItem(at: result.0, to: zip)
+                let unzip = runCapture("/usr/bin/ditto", ["-x", "-k", zip.path, work.path])
+                let newApp = work.appendingPathComponent("Recast.app", isDirectory: true)
+                guard unzip.status == 0, fm.fileExists(atPath: newApp.path) else {
+                    throw NSError(domain: "Recast", code: 1,
+                                  userInfo: [NSLocalizedDescriptionKey: "The downloaded update couldn't be opened."])
+                }
+                try relaunch(into: newApp, work: work)
+            } catch {
+                updating = false
+                updateMessage = ""
+                alert("Update didn't finish", "\(error.localizedDescription)\n\nThe download page will open so you can get the new version yourself.")
+                NSWorkspace.shared.open(info.pageURL)
+            }
+        }
+    }
+
+    /// Quits Recast, swaps the app for the new version and opens it again.
+    /// If macOS doesn't allow the swap, the new version is put in Downloads instead.
+    private func relaunch(into newApp: URL, work: URL) throws {
+        let current = Bundle.main.bundleURL.path
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let script = """
+        #!/bin/bash
+        while kill -0 \(pid) 2>/dev/null; do sleep 0.3; done
+        OLD="\(current)"
+        NEW="\(newApp.path)"
+        BAK="\(work.path)/Recast-previous.app"
+        if mv "$OLD" "$BAK" 2>/dev/null && mv "$NEW" "$OLD" 2>/dev/null; then
+          open "$OLD"
+        else
+          if [ -d "$BAK" ] && [ ! -d "$OLD" ]; then mv "$BAK" "$OLD"; fi
+          DEST="$HOME/Downloads/Recast.app"
+          rm -rf "$DEST" 2>/dev/null
+          mv "$NEW" "$DEST" && open -R "$DEST"
+          osascript -e 'display dialog "Recast couldn’t replace itself automatically. The new version is in your Downloads folder: drag it into Applications to finish updating." with title "Recast update" buttons {"OK"} default button 1'
+        fi
+        """
+        let scriptURL = work.appendingPathComponent("update.sh")
+        try script.write(to: scriptURL, atomically: true, encoding: .utf8)
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/bash")
+        p.arguments = [scriptURL.path]
+        p.standardInput = FileHandle.nullDevice
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        try p.run()
+        NSApp.terminate(nil)
+    }
+
     // MARK: FFmpeg
 
     func findFFmpeg() {
@@ -720,6 +865,51 @@ struct ProgressRing: View {
                 .font(.system(size: 18, weight: .semibold, design: .rounded))
                 .monospacedDigit()
         }
+    }
+}
+
+// MARK: - Update banner
+
+struct UpdateBanner: View {
+    let info: UpdateInfo
+    let updating: Bool
+    let message: String
+    let install: () -> Void
+    let skip: () -> Void
+    let later: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                Circle().fill(Brand.gradient).frame(width: 34, height: 34)
+                Image(systemName: "arrow.down")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundColor(.white)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Recast \(info.version) is available")
+                    .font(.system(size: 13, weight: .semibold))
+                Text(updating ? message : "You have \(Updater.currentVersion).  \(info.firstNote)")
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            Spacer(minLength: 8)
+            if updating {
+                ProgressView().controlSize(.small)
+            } else {
+                Button("Skip This Version", action: skip)
+                    .buttonStyle(.link)
+                    .font(.system(size: 11))
+                Button("Later", action: later)
+                Button("Update Now", action: install)
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Brand.accent.opacity(0.09)))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Brand.accent.opacity(0.28)))
     }
 }
 
@@ -868,6 +1058,13 @@ struct ContentView: View {
     private var mainView: some View {
         VStack(spacing: 16) {
             header
+            if let u = model.update {
+                UpdateBanner(info: u, updating: model.updating, message: model.updateMessage,
+                             install: { model.installUpdate() },
+                             skip: { withAnimation { model.skipUpdate() } },
+                             later: { withAnimation { model.laterUpdate() } })
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
             HStack(spacing: 10) {
                 Text("Convert to")
                     .font(.system(size: 13, weight: .semibold))
@@ -1129,6 +1326,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = item
         updateChrome()
         NSApp.activate(ignoringOtherApps: true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            self?.model.checkForUpdates(manual: false)
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -1199,6 +1399,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func showWindowAction() { showWindow() }
+    @objc private func checkUpdatesAction() { showWindow(); model.checkForUpdates(manual: true) }
     @objc private func chooseAction() { showWindow(); model.chooseFiles() }
 
     private func buildMainMenu() {
@@ -1208,6 +1409,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         main.addItem(appItem)
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "About Recast", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        let updates = NSMenuItem(title: "Check for Updates…", action: #selector(checkUpdatesAction), keyEquivalent: "")
+        updates.target = self
+        appMenu.addItem(updates)
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Hide Recast", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(.separator())

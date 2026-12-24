@@ -60,6 +60,7 @@ public partial class MainWindow : Window
         {
             FadeInMain();
         }
+        _ = CheckUpdatesLaterAsync();
         if (App.StartupFiles.Length > 0)
         {
             if (WelcomePanel.Visibility == Visibility.Visible) CloseWelcome();
@@ -413,6 +414,75 @@ public partial class MainWindow : Window
     {
         Taskbar.ProgressState = TaskbarItemProgressState.None;
         SetState("idle");
+    }
+
+    // ---------- Updates ----------
+
+    UpdateInfo? pendingUpdate;
+    bool updating;
+
+    async Task CheckUpdatesLaterAsync()
+    {
+        await Task.Delay(3000);
+        await CheckUpdatesAsync(false);
+    }
+
+    async Task CheckUpdatesAsync(bool manual)
+    {
+        var info = await Updater.FetchLatestAsync();
+        if (info == null || !Updater.IsNewer(info.Version, Updater.CurrentVersion))
+        {
+            if (manual) Msg("You're up to date", $"Recast {Updater.CurrentVersion} is the latest version.");
+            return;
+        }
+        if (!manual && S.SkipVersion == info.Version) return;
+        pendingUpdate = info;
+        UpdateTitle.Text = $"Recast {info.Version} is available";
+        UpdateSub.Text = $"You have {Updater.CurrentVersion}.  {info.FirstNote}";
+        UpdateButtons.Visibility = Visibility.Visible;
+        UpdateProgress.Visibility = Visibility.Collapsed;
+        UpdateBanner.Visibility = Visibility.Visible;
+        UpdateBanner.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(350)));
+    }
+
+    void CheckUpdates_Click(object sender, RoutedEventArgs e) => _ = CheckUpdatesAsync(true);
+
+    void UpdateLater_Click(object sender, RoutedEventArgs e) => UpdateBanner.Visibility = Visibility.Collapsed;
+
+    void UpdateSkip_Click(object sender, RoutedEventArgs e)
+    {
+        if (pendingUpdate != null) { S.SkipVersion = pendingUpdate.Version; S.Save(); }
+        UpdateBanner.Visibility = Visibility.Collapsed;
+    }
+
+    async void UpdateNow_Click(object sender, RoutedEventArgs e)
+    {
+        if (pendingUpdate == null || updating) return;
+        if (busy) { Msg("Still converting", "Update when the current conversion has finished."); return; }
+        var info = pendingUpdate;
+        updating = true;
+        UpdateButtons.Visibility = Visibility.Collapsed;
+        UpdateProgress.Visibility = Visibility.Visible;
+        UpdateProgress.Value = 0;
+        UpdateSub.Text = $"Downloading Recast {info.Version}…";
+        try
+        {
+            var zip = IOPath.Combine(IOPath.GetTempPath(), $"Recast-{info.Version}.zip");
+            await Updater.DownloadAsync(info.AssetUrl, zip, new Progress<double>(p => UpdateProgress.Value = p));
+            UpdateSub.Text = "Installing… Recast will restart.";
+            var cmd = await Task.Run(() => Updater.PrepareInstall(zip));
+            Updater.LaunchInstaller(cmd);
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            updating = false;
+            UpdateButtons.Visibility = Visibility.Visible;
+            UpdateProgress.Visibility = Visibility.Collapsed;
+            UpdateSub.Text = "The update didn't finish.";
+            Msg("Update didn't finish", ex.Message + "\n\nThe download page will open so you can get the new version yourself.");
+            try { Process.Start(new ProcessStartInfo(info.PageUrl) { UseShellExecute = true }); } catch { }
+        }
     }
 
     void Msg(string title, string text) =>

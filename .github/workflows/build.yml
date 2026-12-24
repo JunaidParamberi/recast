@@ -1,0 +1,37 @@
+# Builds the Mac and Windows apps on every push and pull request, to catch problems early.
+# Nothing is published. The built apps can be downloaded from the run's "Artifacts".
+name: Build check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  mac:
+    name: Mac app
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Recast.app (universal)
+        run: ./scripts/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Recast-mac-build
+          path: build/Recast.zip
+          retention-days: 7
+
+  windows:
+    name: Windows app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build Recast.exe and package
+        run: ./scripts/build-windows.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Recast-windows-build
+          path: build/Recast-Windows.zip
+          retention-days: 7

@@ -355,6 +355,7 @@ public sealed class AppSettings
     public bool UseSaveFolder { get; set; }
     public string? SaveFolder { get; set; }
     public bool Welcomed { get; set; }
+    public string? SkipVersion { get; set; }
 
     static string FilePath => IOPath.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Recast", "settings.json");
