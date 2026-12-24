@@ -3,7 +3,7 @@
 #
 # Runs on Windows (Git Bash), macOS or Linux — the .NET SDK can build Windows apps from any OS.
 # Requirements: .NET 8 SDK (https://dotnet.microsoft.com/download), curl, unzip, zip.
-# Usage:        ./scripts/build-windows.sh
+# Usage:        ./scripts/build-windows.sh          (optional: VERSION=1.2.3 to stamp the version)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
@@ -30,7 +30,9 @@ echo "✓ FFmpeg for Windows (HAP encoder included)"
 # 2. Compile a single self-contained Recast.exe
 echo "⚙︎ Compiling Recast.exe…"
 rm -rf "$BUILD/windows"
-dotnet publish "$ROOT/windows/Recast.csproj" -c Release -o "$BUILD/windows/publish" --nologo -v quiet
+VERSION_ARGS=()
+if [ -n "${VERSION:-}" ]; then VERSION_ARGS=("-p:Version=$VERSION"); fi
+dotnet publish "$ROOT/windows/Recast.csproj" -c Release -o "$BUILD/windows/publish" --nologo -v quiet "${VERSION_ARGS[@]}"
 
 # 3. Package
 mkdir -p "$PKG/ffmpeg"

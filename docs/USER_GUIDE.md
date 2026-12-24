@@ -26,7 +26,7 @@ You only see the security warning once. Recast includes its own video engine, so
 | **Convert to** (top) | Pick the output. **Media servers:** HAP .mov + WAV, HAP .mov, or WAV for d3. **Video:** MP4, MOV, ProRes, AVI, MKV or WebM. **Audio:** WAV, AIFF, MP3, AAC or FLAC. Audio presets also pull the sound out of a video. |
 | **Drop area** | Drop files or whole folders here, or click to browse. Folders are searched, including subfolders. |
 | **Name** | Leave it empty to keep the original file name, or type a new name. With several files, they're numbered `01`, `02`… |
-| **Version** | Optional tag such as `v3` or `R31`, added to every name. |
+| **Version** | Optional tag such as `v2` or `rev3`, added to every name. |
 | **Date** | Adds today's date (`dd-mm-yy`) to every name. |
 | **Save to** | **Next to the original file**, or **Choose a folder…** to pick any folder or drive. Recast remembers it. |
 | **Folder per file** | Puts each file's results in its own folder. Turn it off to save the files loose. |

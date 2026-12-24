@@ -1,19 +1,119 @@
-# Builds Recast for Mac and Windows and publishes a GitHub release.
-# Runs when a version tag like v1.0.0 is pushed (or manually from the Actions tab, without publishing).
-name: Build & release
+# Automatic releases for Recast (Mac + Windows).
+#
+# On every push to main, the commit messages since the last release decide whether to release:
+#   fix: / perf:            → patch release   (1.0.0 → 1.0.1)
+#   feat:                   → minor release   (1.0.1 → 1.1.0)
+#   feat!: / BREAKING CHANGE → major release   (1.1.0 → 2.0.0)
+#   docs: chore: ci: etc.   → no release
+# The first release is v1.0.0. Merge feat/… and fix/… branches with a commit or PR title in this style.
+# You can also run it by hand from the Actions tab and choose the bump,
+# or publish a release on GitHub yourself: the Mac and Windows downloads are then built and attached to it.
+name: Release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump (auto = decide from commit messages)"
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  version:
+    name: Decide version
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.v.outputs.release }}
+      version: ${{ steps.v.outputs.version }}
+      notes: ${{ steps.v.outputs.notes }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: v
+        name: Work out the next version from commit messages
+        env:
+          EVENT: ${{ github.event_name }}
+          FORCED_BUMP: ${{ inputs.bump }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          # A release published by hand on GitHub: build for that tag.
+          if [ "$EVENT" = "release" ]; then
+            {
+              echo "release=true"
+              echo "version=${RELEASE_TAG#v}"
+              echo "notes<<EOF_NOTES"
+              echo "EOF_NOTES"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --tags --force
+          LAST=$(git tag --list 'v[0-9]*' --sort=-v:refname | head -1 || true)
+          if [ -n "$LAST" ]; then RANGE="$LAST..HEAD"; else RANGE="HEAD"; fi
+          SUBJECTS=$(git log --format='%s' $RANGE || true)
+          BODIES=$(git log --format='%b' $RANGE || true)
+
+          BUMP=none
+          if printf '%s\n' "$SUBJECTS" | grep -Eq '^[a-z]+(\([^)]*\))?!:' || printf '%s\n' "$BODIES" | grep -q 'BREAKING CHANGE'; then
+            BUMP=major
+          elif printf '%s\n' "$SUBJECTS" | grep -Eq '^feat(\([^)]*\))?:'; then
+            BUMP=minor
+          elif printf '%s\n' "$SUBJECTS" | grep -Eq '^(fix|perf)(\([^)]*\))?:'; then
+            BUMP=patch
+          fi
+          if [ "$EVENT" = "workflow_dispatch" ] && [ -n "${FORCED_BUMP:-}" ] && [ "$FORCED_BUMP" != "auto" ]; then
+            BUMP="$FORCED_BUMP"
+          fi
+
+          if [ "$BUMP" = "none" ]; then
+            echo "No feat/fix commits since ${LAST:-the start}: nothing to release."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -z "$LAST" ]; then
+            NEXT="1.0.0"
+          else
+            IFS=. read -r MA MI PA <<< "${LAST#v}"
+            case "$BUMP" in
+              major) NEXT="$((MA + 1)).0.0" ;;
+              minor) NEXT="$MA.$((MI + 1)).0" ;;
+              patch) NEXT="$MA.$MI.$((PA + 1))" ;;
+            esac
+          fi
+          echo "Releasing v$NEXT ($BUMP bump since ${LAST:-the start})"
+
+          FEATS=$(printf '%s\n' "$SUBJECTS" | grep -E '^feat(\([^)]*\))?!?:' | sed -E 's/^feat(\([^)]*\))?!?: */- /' || true)
+          FIXES=$(printf '%s\n' "$SUBJECTS" | grep -E '^(fix|perf)(\([^)]*\))?!?:' | sed -E 's/^(fix|perf)(\([^)]*\))?!?: */- /' || true)
+          {
+            echo "release=true"
+            echo "version=$NEXT"
+            echo "notes<<EOF_NOTES"
+            if [ -n "$FEATS" ]; then printf '### ✨ New\n%s\n\n' "$FEATS"; fi
+            if [ -n "$FIXES" ]; then printf '### 🐛 Fixes\n%s\n\n' "$FIXES"; fi
+            echo "EOF_NOTES"
+          } >> "$GITHUB_OUTPUT"
+
   mac:
     name: Mac app
-    runs-on: macos-14
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    runs-on: macos-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - name: Build Recast.app (universal)
@@ -26,7 +126,11 @@ jobs:
 
   windows:
     name: Windows app
+    needs: version
+    if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -42,8 +146,8 @@ jobs:
 
   release:
     name: Publish release
-    needs: [mac, windows]
-    if: startsWith(github.ref, 'refs/tags/')
+    needs: [version, mac, windows]
+    if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -52,17 +156,19 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
-          name: Recast ${{ github.ref_name }}
+          tag_name: v${{ needs.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: Recast ${{ needs.version.outputs.version }}
+          make_latest: true
           files: |
             dist/Recast.zip
             dist/Recast-Windows.zip
           body: |
-            **Recast**, a free video & audio converter for Mac and Windows.
-
-            **Convert to:** HAP .mov (+ WAV) for media servers like disguise d3 · MP4 (H.264/H.265) · MOV (H.264, ProRes 422 HQ, ProRes 4444) · AVI · MKV · WebM · WAV 16/24-bit · AIFF · MP3 · AAC · FLAC
-
-            ### Download
+            ${{ needs.version.outputs.notes }}
+            ### ⬇︎ Download
             - **Mac (macOS 13+, Apple Silicon & Intel):** `Recast.zip`. Unzip it and drag Recast into Applications. The first time, open **System Settings → Privacy & Security → Open Anyway**.
             - **Windows 10/11 (64-bit):** `Recast-Windows.zip`. Extract it, keep the folder together, and run `Recast.exe`. If you see "Windows protected your PC", click **More info → Run anyway**.
 
-            FFmpeg with HAP is built in, so there's nothing else to install. See the [user guide](https://github.com/JunaidParamberi/recast/blob/main/docs/USER_GUIDE.md) and [changelog](https://github.com/JunaidParamberi/recast/blob/main/CHANGELOG.md).
+            **Convert to:** HAP .mov (+ WAV) for media servers like disguise d3 · MP4 (H.264/H.265) · MOV (H.264, ProRes 422 HQ, ProRes 4444) · AVI · MKV · WebM · WAV 16/24-bit · AIFF · MP3 · AAC · FLAC. FFmpeg with HAP is built in, so there's nothing else to install.
+
+            [User guide](https://github.com/JunaidParamberi/recast/blob/main/docs/USER_GUIDE.md)

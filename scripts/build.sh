@@ -2,7 +2,7 @@
 # Builds Recast.app (universal: Apple Silicon + Intel) and a shareable Recast.zip in ./build
 #
 # Requirements: macOS 13+, Xcode or the Command Line Tools (xcode-select --install).
-# Usage:        ./scripts/build.sh
+# Usage:        ./scripts/build.sh                  (optional: VERSION=1.2.3 to stamp the version)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
@@ -31,6 +31,9 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create "$TMP/Recast-arm64" "$TMP/Recast-x86_64" -output "$APP/Contents/MacOS/Recast"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
+if [ -n "${VERSION:-}" ]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" -c "Set :CFBundleVersion $VERSION" "$APP/Contents/Info.plist"
+fi
 cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/"
 cp "$ROOT/vendor/ffmpeg-arm64" "$ROOT/vendor/ffmpeg-x86_64" "$APP/Contents/Resources/"
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE.txt"

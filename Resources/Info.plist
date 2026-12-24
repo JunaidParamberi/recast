@@ -3,7 +3,7 @@
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>Recast</string>
 <key>CFBundleDisplayName</key><string>Recast</string>
-<key>CFBundleIdentifier</key><string>studio.moonframe.recast</string>
+<key>CFBundleIdentifier</key><string>io.github.junaidparamberi.recast</string>
 <key>CFBundleExecutable</key><string>Recast</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1.0.0</string>

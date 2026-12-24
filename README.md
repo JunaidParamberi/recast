@@ -70,12 +70,12 @@ There's nothing else to install on either system: no Homebrew, no .NET, no Termi
 3. **Drop** your files or folders onto the big drop area, or click it to browse.
 4. When it's done, click **Show in Finder**.
 
-**Example output** for *HAP .mov + WAV*, with name `Balun Burj NYE`, version `v3` and the date turned on:
+**Example output** for *HAP .mov + WAV*, with name `My Show`, version `v2` and the date turned on:
 
 ```
-Balun Burj NYE v3 24-12-26 d3/
-    Balun Burj NYE VIDEO v3 24-12-26.mov
-    Balun Burj NYE AUDIO v3 24-12-26 for d3.wav
+My Show v2 01-01-27 d3/
+    My Show VIDEO v2 01-01-27.mov
+    My Show AUDIO v2 01-01-27 for d3.wav
 ```
 
 The full walkthrough is in the **[user guide](docs/USER_GUIDE.md)**.
@@ -124,7 +124,20 @@ This downloads the HAP-enabled FFmpeg builds into `vendor/`, compiles a universa
 
 This downloads the Windows FFmpeg build into `vendor/`, compiles one self-contained `Recast.exe`, and creates `build/Recast-Windows.zip`.
 
-**Releases are automatic.** Pushing a version tag (for example `git tag v1.0.1 && git push origin v1.0.1`) runs [`.github/workflows/release.yml`](.github/workflows/release.yml). GitHub builds the Mac app on macOS and the Windows app, then publishes a release with `Recast.zip` and `Recast-Windows.zip` attached.
+### Automatic releases
+
+Every push to `main` runs [`.github/workflows/release.yml`](.github/workflows/release.yml). It reads the commit messages since the last release ([Conventional Commits](https://www.conventionalcommits.org)) and decides the version:
+
+| Commit message starts with | Release |
+| --- | --- |
+| `fix:` or `perf:` | patch, e.g. 1.0.0 → 1.0.1 |
+| `feat:` | minor, e.g. 1.0.1 → 1.1.0 |
+| `feat!:` / `fix!:` or a `BREAKING CHANGE` note | major, e.g. 1.1.0 → 2.0.0 |
+| `docs:`, `chore:`, `ci:`, `refactor:`, `style:`, `test:` | no release |
+
+If there's something to release, GitHub builds the Mac app (on macOS) and the Windows app, then publishes **vX.Y.Z** with `Recast.zip`, `Recast-Windows.zip` and release notes made from the commit messages. The first release is **v1.0.0**.
+
+Work on a `feat/…` or `fix/…` branch, then merge it into `main` with a commit or pull-request title such as `feat: add GIF preset` or `fix: keep audio in sync`. With squash merging, the PR title is used. You can also start a release by hand from **Actions → Release → Run workflow**.
 
 ### Project layout
 
