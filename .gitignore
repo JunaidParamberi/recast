@@ -1,0 +1,9 @@
+# Build output
+/build/
+
+# Downloaded FFmpeg binaries (fetched by scripts/fetch-ffmpeg.sh)
+/vendor/
+
+# macOS
+.DS_Store
+._*
