@@ -124,6 +124,8 @@ This downloads the HAP-enabled FFmpeg builds into `vendor/`, compiles a universa
 
 This downloads the Windows FFmpeg build into `vendor/`, compiles one self-contained `Recast.exe`, and creates `build/Recast-Windows.zip`.
 
+**Releases are automatic.** Pushing a version tag (for example `git tag v1.0.1 && git push origin v1.0.1`) runs [`.github/workflows/release.yml`](.github/workflows/release.yml). GitHub builds the Mac app on macOS and the Windows app, then publishes a release with `Recast.zip` and `Recast-Windows.zip` attached.
+
 ### Project layout
 
 ```

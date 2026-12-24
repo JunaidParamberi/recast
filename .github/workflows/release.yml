@@ -1,0 +1,68 @@
+# Builds Recast for Mac and Windows and publishes a GitHub release.
+# Runs when a version tag like v1.0.0 is pushed (or manually from the Actions tab, without publishing).
+name: Build & release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    name: Mac app
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Recast.app (universal)
+        run: ./scripts/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Recast-mac
+          path: build/Recast.zip
+          if-no-files-found: error
+
+  windows:
+    name: Windows app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build Recast.exe and package
+        run: ./scripts/build-windows.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Recast-windows
+          path: build/Recast-Windows.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: [mac, windows]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Recast ${{ github.ref_name }}
+          files: |
+            dist/Recast.zip
+            dist/Recast-Windows.zip
+          body: |
+            **Recast**, a free video & audio converter for Mac and Windows.
+
+            **Convert to:** HAP .mov (+ WAV) for media servers like disguise d3 · MP4 (H.264/H.265) · MOV (H.264, ProRes 422 HQ, ProRes 4444) · AVI · MKV · WebM · WAV 16/24-bit · AIFF · MP3 · AAC · FLAC
+
+            ### Download
+            - **Mac (macOS 13+, Apple Silicon & Intel):** `Recast.zip`. Unzip it and drag Recast into Applications. The first time, open **System Settings → Privacy & Security → Open Anyway**.
+            - **Windows 10/11 (64-bit):** `Recast-Windows.zip`. Extract it, keep the folder together, and run `Recast.exe`. If you see "Windows protected your PC", click **More info → Run anyway**.
+
+            FFmpeg with HAP is built in, so there's nothing else to install. See the [user guide](https://github.com/JunaidParamberi/recast/blob/main/docs/USER_GUIDE.md) and [changelog](https://github.com/JunaidParamberi/recast/blob/main/CHANGELOG.md).
