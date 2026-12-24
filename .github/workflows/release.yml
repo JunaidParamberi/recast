@@ -18,10 +18,10 @@ on:
   workflow_dispatch:
     inputs:
       bump:
-        description: "Version bump (auto = decide from commit messages)"
+        description: "Version bump for this release"
         type: choice
-        options: [auto, patch, minor, major]
-        default: auto
+        options: [patch, minor, major]
+        default: patch
 
 permissions:
   contents: write
@@ -74,8 +74,10 @@ jobs:
           elif printf '%s\n' "$SUBJECTS" | grep -Eq '^(fix|perf)(\([^)]*\))?:'; then
             BUMP=patch
           fi
-          if [ "$EVENT" = "workflow_dispatch" ] && [ -n "${FORCED_BUMP:-}" ] && [ "$FORCED_BUMP" != "auto" ]; then
-            BUMP="$FORCED_BUMP"
+          # Running it by hand always releases (patch unless you pick minor/major).
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            BUMP="${FORCED_BUMP:-patch}"
+            if [ "$BUMP" = "auto" ] || [ -z "$BUMP" ]; then BUMP=patch; fi
           fi
 
           if [ "$BUMP" = "none" ]; then
