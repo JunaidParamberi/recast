@@ -12,7 +12,7 @@ fetch() {
     echo "✓ vendor/$out already present (set FORCE=1 to re-download)"
     return
   fi
-  echo "↓ Downloading FFmpeg for $arch…"
+  echo "↓ Downloading FFmpeg for ${arch}…"
   local tmp
   tmp=$(mktemp -d)
   curl -fL --progress-bar -o "$tmp/ffmpeg.zip" \
